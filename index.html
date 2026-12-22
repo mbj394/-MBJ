@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>MBJ Lighting &amp; Technologies — نظام المحاسبة</title>
-<meta name="claude:search" content="برنامج محاسبة بسيط لمتجر إضاءة اسمه MBJ Lighting &amp; Technologies. يتيح إدخال المنتجات ومتابعة المخزون، وإنشاء فواتير مبيعات مع طباعتها، وعرض تقارير المبيعات والأرباح. واجهة عربية بخلفية فاتحة وشريط جانبي داكن بلمسات كهرمانية. يشبه برامج نقاط البيع والمخزون الصغيرة.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -118,10 +117,19 @@ th,td{padding:8px 7px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyDhnWgBJ_5NzNgBqYzxYKqlfTS9b3B4pAQ",authDomain:"accountigmbjco.firebaseapp.com",projectId:"accountigmbjco",storageBucket:"accountigmbjco.firebasestorage.app",messagingSenderId:"601411007372",appId:"1:601411007372:web:1261072f5e365766979ca9"};
+const app=initializeApp(firebaseConfig);
+window.FB={auth:getAuth(app),db:getFirestore(app),onAuthStateChanged,signInWithEmailAndPassword,signOut,doc,getDoc,setDoc,deleteDoc};
+window.__fbR();
+</script>
 </head>
 <body>
 <aside>
-<div class="logo"><b>MBJ Lighting &amp; Technologies</b><span>نظام المحاسبة والمخزون</span></div>
+<div class="logo"><b>MBJ Lighting &amp; Technologies</b><span>نظام المحاسبة والمخزون</span><small id="sync" style="display:block;font-size:11px;color:#8d97a5;margin-top:4px"></small></div>
 <button id="menu" onclick="document.getElementById('nav').classList.toggle('open')">القائمة ☰</button><nav id="nav"></nav>
 </aside>
 <main id="app"></main>
@@ -132,12 +140,26 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const num=v=>parseFloat(v)||0;
 const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const ymd=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-let S=null;
-try{S=JSON.parse(localStorage.getItem('mbj_db')||'null')}catch(e){}
-S=S||{};
-S.p=S.p||[];S.s=S.s||[];S.pu=S.pu||[];S.ex=S.ex||[];S.pay=S.pay||[];S.rt=S.rt||[];S.q=S.q||[];S.sp=S.sp||[];S.qn=S.qn||1;S.n=S.n||1;S.pid=S.pid||1;
-S.set=Object.assign({cur:'$',phone:'',addr:'',cc:'',tax:0,note:'شكراً لتعاملكم معنا'},S.set||{});
-const save=()=>{try{localStorage.setItem('mbj_db',JSON.stringify(S))}catch(e){toast('تعذّر حفظ البيانات في المتصفح')}};
+const fbReady=new Promise(r=>{window.__fbR=r});
+let S={};
+function norm(){S=S||{};S.p=S.p||[];S.s=S.s||[];S.pu=S.pu||[];S.ex=S.ex||[];S.pay=S.pay||[];S.rt=S.rt||[];S.q=S.q||[];S.sp=S.sp||[];S.qn=S.qn||1;S.n=S.n||1;S.pid=S.pid||1;
+ S.set=Object.assign({cur:'$',phone:'',addr:'',cc:'',tax:0,note:'\u0634\u0643\u0631\u0627\u064b \u0644\u062a\u0639\u0627\u0645\u0644\u0643\u0645 \u0645\u0639\u0646\u0627'},S.set||{})}
+norm();
+let lastChunks=[],saveTimer=null;const CH=300000;
+const setSync=t=>{const e=document.getElementById('sync');if(e)e.textContent=t};
+function save(){clearTimeout(saveTimer);saveTimer=setTimeout(cloudSave,600);setSync('\u062c\u0627\u0631\u064d \u0627\u0644\u062d\u0641\u0638...')}
+async function cloudSave(){if(!window.FB||!FB.auth.currentUser)return;
+ try{const str=JSON.stringify(S),parts=[];for(let i=0;i<str.length;i+=CH)parts.push(str.slice(i,i+CH));if(!parts.length)parts.push('');
+ const {doc,setDoc,deleteDoc}=FB;
+ for(let i=0;i<parts.length;i++)if(parts[i]!==lastChunks[i])await setDoc(doc(FB.db,'db','c'+i),{i,t:parts[i]});
+ await setDoc(doc(FB.db,'db','meta'),{n:parts.length,u:Date.now()});
+ for(let i=parts.length;i<lastChunks.length;i++)await deleteDoc(doc(FB.db,'db','c'+i));
+ lastChunks=parts;setSync('\u062a\u0645 \u0627\u0644\u062d\u0641\u0638 \u0641\u064a \u0627\u0644\u0633\u062d\u0627\u0628\u0629 \u2713')}
+ catch(e){setSync('\u0641\u0634\u0644 \u0627\u0644\u062d\u0641\u0638');toast('\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u062d\u0641\u0638 \u0641\u064a \u0627\u0644\u0633\u062d\u0627\u0628\u0629: '+(e.code||''))}}
+async function cloudLoad(){const {doc,getDoc}=FB,mt=await getDoc(doc(FB.db,'db','meta'));
+ if(!mt.exists()){S={};norm();lastChunks=[];return}
+ const n=mt.data().n,parts=[];for(let i=0;i<n;i++){const d=await getDoc(doc(FB.db,'db','c'+i));parts.push(d.exists()?d.data().t:'')}
+ S=JSON.parse(parts.join(''));norm();lastChunks=parts}
 const m=n=>fmt(n)+' '+esc(S.set.cur);
 const toast=t=>{const e=$('toast');e.textContent=t;e.className='show';setTimeout(()=>e.className='',2400)};
 const invNo=s=>'INV-'+String(s.no).padStart(4,'0');
@@ -273,7 +295,7 @@ function vInv(){
  const s=S.s.find(s=>s.id===curSale);if(!s)return '<div class="empty">الفاتورة غير موجودة</div>';
  const sub=s.items.reduce((a,i)=>a+i.qty*i.price,0);
  return `<div class="noprint row" style="margin-bottom:12px"><button class="btn sec" onclick="go('sales')">رجوع</button><button class="btn" onclick="go('sale')">فاتورة جديدة</button>${shareBtns(s)}</div>
- <div class="noprint hint">للطباعة أو الحفظ كملف PDF: استخدم خيار <b>Export ← PDF</b> من أعلى صفحة البرنامج، وستظهر الفاتورة وحدها.</div>
+ <div class="noprint hint">اضغط <b>طباعة</b> أو <b>حفظ PDF</b>.</div>
  <div class="inv" id="inv">
  <div class="head"><div><div class="brand">MBJ Lighting &amp; Technologies</div><div style="color:#555;font-size:13px">${esc(S.set.addr)}${S.set.phone?' — '+esc(S.set.phone):''}</div></div>
  <div style="text-align:left"><b style="font-size:18px">فاتورة مبيع</b><div>${invNo(s)}</div><div style="color:#555;font-size:13px">${s.d} ${s.t||''}</div></div></div>
@@ -301,7 +323,7 @@ function waLink(s){
  return 'https://wa.me/'+p+'?text='+encodeURIComponent(invText(s));
 }
 function shareBtns(s){
- return `<a class="btn" style="text-decoration:none;background:#1fa855;color:#fff" href="${waLink(s)}" target="_blank" rel="noopener">إرسال عبر واتساب</a><button class="btn sec" onclick="shareInv(${s.id})">مشاركة</button><button class="btn sec" onclick="copyInv(${s.id})">نسخ نص الفاتورة</button><button class="btn" onclick="pdfShare('inv','${invNo(s)}')">إرسال PDF</button><button class="btn sec" onclick="pdfSave('inv','${invNo(s)}')">حفظ PDF</button>`;
+ return `<a class="btn" style="text-decoration:none;background:#1fa855;color:#fff" href="${waLink(s)}" target="_blank" rel="noopener">إرسال عبر واتساب</a><button class="btn sec" onclick="shareInv(${s.id})">مشاركة</button><button class="btn sec" onclick="copyInv(${s.id})">نسخ نص الفاتورة</button><button class="btn" onclick="pdfShare('inv','${invNo(s)}')">إرسال PDF</button><button class="btn sec" onclick="pdfSave('inv','${invNo(s)}')">حفظ PDF</button><button class="btn sec" onclick="window.print()">طباعة</button>`;
 }
 function shareInv(id){const s=S.s.find(x=>x.id===id);if(navigator.share){navigator.share({title:'فاتورة '+invNo(s),text:invText(s)}).catch(()=>{})}else copyInv(id)}
 function copyInv(id){
@@ -347,16 +369,17 @@ function restore(){
  catch(e){toast('النص غير صالح')}
 }
 
-const AUTH_HASH='3a71070de8ec85db4090a383723c1538390f631c328afe8a55fd812d1fc0d1ab';
-let authed=false;try{authed=sessionStorage.getItem('mbj_ok')===AUTH_HASH}catch(e){}
-async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}
-function loginHTML(){return `<div class="card" style="width:100%;max-width:380px;padding:28px"><div style="text-align:center;margin-bottom:18px"><div style="font-size:22px;font-weight:800;direction:ltr">MBJ Lighting &amp; Technologies</div><div style="color:var(--mute)">تسجيل الدخول</div></div><label>البريد الإلكتروني<input id="lu" type="email" autocomplete="username" style="direction:ltr"></label><label style="margin-top:12px">كلمة السر<input id="lp" type="password" autocomplete="current-password" style="direction:ltr" onkeydown="if(event.key==='Enter')doLogin()"></label><button class="btn" style="width:100%;margin-top:18px" onclick="doLogin()">دخول</button></div>`}
-async function doLogin(){
- try{const h=await sha($('lu').value.trim().toLowerCase()+':'+$('lp').value);
- if(h===AUTH_HASH){authed=true;try{sessionStorage.setItem('mbj_ok',AUTH_HASH)}catch(e){}render()}else toast('البريد أو كلمة السر غير صحيحة')}
- catch(e){toast('تعذر التحقق، جرّب متصفحاً آخر')}
-}
-function logout(){authed=false;try{sessionStorage.removeItem('mbj_ok')}catch(e){}render()}
+let authed=false,booting=true;
+function loginHTML(){if(booting)return '<div class="empty">\u062c\u0627\u0631\u064d \u0627\u0644\u062a\u062d\u0645\u064a\u0644...</div>';return `<div class="card" style="width:100%;max-width:380px;padding:28px"><div style="text-align:center;margin-bottom:18px"><div style="font-size:22px;font-weight:800;direction:ltr">MBJ Lighting &amp; Technologies</div><div style="color:var(--mute)">تسجيل الدخول</div></div><label>البريد الإلكتروني<input id="lu" type="email" autocomplete="username" style="direction:ltr"></label><label style="margin-top:12px">كلمة السر<input id="lp" type="password" autocomplete="current-password" style="direction:ltr" onkeydown="if(event.key==='Enter')doLogin()"></label><button class="btn" style="width:100%;margin-top:18px" onclick="doLogin()">دخول</button></div>`}
+async function doLogin(){if(!window.FB){toast('\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u062e\u062f\u0645\u0629 Firebase');return}
+ const e=$('lu').value.trim(),p=$('lp').value;if(!e||!p){toast('\u0627\u0643\u062a\u0628 \u0627\u0644\u0628\u0631\u064a\u062f \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631');return}
+ try{await FB.signInWithEmailAndPassword(FB.auth,e,p)}catch(x){toast(x.code==='auth/network-request-failed'?'\u0644\u0627 \u064a\u0648\u062c\u062f \u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a':'\u0627\u0644\u0628\u0631\u064a\u062f \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u063a\u064a\u0631 \u0635\u062d\u064a\u062d\u0629')}}
+function logout(){FB.signOut(FB.auth)}
+fbReady.then(()=>{FB.onAuthStateChanged(FB.auth,async u=>{
+ if(u){booting=true;authed=false;render();try{await cloudLoad();authed=true}catch(e){toast('\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a: '+(e.code||''));FB.signOut(FB.auth)}}
+ else{authed=false;lastChunks=[]}
+ booting=false;render()})});
+setTimeout(()=>{if(booting&&!window.FB){booting=false;render()}},8000);
 function bal(){const o={};S.s.forEach(s=>{if(!s.cust)return;const r=o[s.cust]||(o[s.cust]={t:0,p:0});r.t+=total(s);r.p+=(s.paid==null?total(s):s.paid)});S.pay.forEach(x=>{const r=o[x.c]||(o[x.c]={t:0,p:0});r.p+=x.amt});return o}
 const totalDebt=()=>Object.values(bal()).reduce((a,r)=>a+Math.max(0,r.t-r.p),0);
 function vDebt(){const L=Object.entries(bal()).filter(([c,r])=>r.t-r.p>0.005);
@@ -387,7 +410,7 @@ function impProds(){let n=0;$('imp').value.split(/\r?\n/).forEach(l=>{const c=l.
 async function pdfBlob(id){const c=await html2canvas($(id),{scale:2,backgroundColor:'#ffffff'}),pdf=new window.jspdf.jsPDF('p','mm','a4'),w=190,pageH=277*c.width/w;
  for(let y=0,f=1;y<c.height;y+=pageH,f=0){const h=Math.min(pageH,c.height-y),sl=document.createElement('canvas');sl.width=c.width;sl.height=h;sl.getContext('2d').drawImage(c,0,y,c.width,h,0,0,c.width,h);if(!f)pdf.addPage();pdf.addImage(sl.toDataURL('image/jpeg',.92),'JPEG',10,10,w,h*w/c.width)}
  return pdf.output('blob')}
-async function pdfSave(id,name){try{toast('جارٍ تجهيز الملف...');const b=await pdfBlob(id),d=window.claude&&await claude.use('downloads');if(!d){toast('الحفظ غير متاح هنا، استخدم Export ← PDF');return}await d.save({filename:name+'.pdf',data:b})}catch(e){if(!e||e.code!=='declined')toast('تعذر حفظ الملف')}}
+async function pdfSave(id,name){try{toast('\u062c\u0627\u0631\u064d \u062a\u062c\u0647\u064a\u0632 \u0627\u0644\u0645\u0644\u0641...');const b=await pdfBlob(id),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(e){toast('\u062a\u0639\u0630\u0631 \u062d\u0641\u0638 \u0627\u0644\u0645\u0644\u0641')}}
 async function pdfShare(id,name){try{toast('جارٍ تجهيز الملف...');const b=await pdfBlob(id),f=new File([b],name+'.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:name});else{await pdfSave(id,name);toast('احفظ الملف ثم أرفقه بالواتساب')}}catch(e){if(!e||e.name!=='AbortError')toast('تعذر إرسال الملف')}}
 function late(c){const r=bal()[c];if(!r)return '';let pool=r.p;for(const s of S.s.filter(s=>s.cust===c)){const t=total(s);if(pool>=t-0.005){pool-=t}else{const d=Math.floor((Date.now()-new Date(s.d))/864e5);return `<span class="${d>30?'low':''}">${d} يوم</span>`}}return ''}
 function remindLink(c,amt){const s=S.s.slice().reverse().find(s=>s.cust===c&&s.ph);let p=(s?s.ph:'').replace(/\D/g,'').replace(/^0+/,'');const cc=S.set.cc||'';if(p&&cc&&!p.startsWith(cc))p=cc+p;
@@ -408,12 +431,12 @@ function vStmt(){const names=[...new Set([...S.s.map(s=>s.cust),...S.pay.map(x=>
  const A=alloc(stc).out;S.pay.filter(x=>x.c===stc).forEach(x=>rows.push({d:x.d,k:x.id,t:'دفعة ('+(x.mt||'نقداً')+')',db:0,cr:x.amt,x:[x.n&&'السبب: '+x.n,(A[x.id]||[]).length&&'سدّدت: '+A[x.id].join('، ')].filter(Boolean).join(' — ')}));
  rows.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.k-b.k);let b=0;
  const tr=rows.map(r=>{b+=r.db-r.cr;return `<tr><td>${r.d}</td><td>${esc(r.t)}</td><td>${r.db?m(r.db):''}</td><td>${r.cr?m(r.cr):''}</td><td>${m(b)}</td><td style="white-space:normal;font-size:13px">${esc(r.x||'')}</td></tr>`}).join('');
- return `<h1>كشف حساب زبون</h1><div class="card noprint"><div class="row"><label style="flex:2">الزبون<select onchange="stc=this.value;render()">${names.map(n=>`<option ${n===stc?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>${stc?`<button class="btn" onclick="pdfShare('stm','كشف-حساب')">إرسال PDF</button><button class="btn sec" onclick="pdfSave('stm','كشف-حساب')">حفظ PDF</button>`:''}</div><p style="color:var(--mute);margin:10px 0 0;font-size:13px">للطباعة: Export ← PDF من أعلى الصفحة.</p></div>
+ return `<h1>كشف حساب زبون</h1><div class="card noprint"><div class="row"><label style="flex:2">الزبون<select onchange="stc=this.value;render()">${names.map(n=>`<option ${n===stc?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>${stc?`<button class="btn" onclick="pdfShare('stm','كشف-حساب')">إرسال PDF</button><button class="btn sec" onclick="pdfSave('stm','كشف-حساب')">حفظ PDF</button><button class="btn sec" onclick="window.print()">طباعة</button>`:''}</div><p style="color:var(--mute);margin:10px 0 0;font-size:13px">للطباعة اضغط زر «طباعة».</p></div>
  ${stc?`<div class="card noprint"><h2>تسجيل دفعة من ${esc(stc)} — المتبقي عليه ${m(remOf(stc))}</h2><p style="color:var(--mute);margin:0 0 10px">${payInfo(stc)}</p><div class="row">${payFields()}<button class="btn" onclick="addPay()">تسجيل الدفعة</button></div></div><div class="inv" id="stm"><div class="head"><div class="brand">MBJ Lighting &amp; Technologies</div><div style="text-align:left"><b style="font-size:18px">كشف حساب</b><div>${ymd()}</div></div></div><div style="margin-bottom:12px">الزبون: <b>${esc(stc)}</b></div>${rows.length?`<table><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th>التفاصيل</th></tr>${tr}</table><div class="sum"><div class="g"><span>الرصيد المستحق</span><span>${m(b)}</span></div></div>${invStatus()}`:'<div class="empty">لا حركات</div>'}</div>`:'<div class="empty">لا يوجد زبائن مسجلون بعد</div>'}`}
 function vClose(){const S1=S.s.filter(s=>s.d===cd),sum=(a,f)=>a.filter(x=>x.d===cd).reduce((t,x)=>t+f(x),0);
  const sales=S1.reduce((a,s)=>a+total(s),0),paidNow=S1.reduce((a,s)=>a+(s.paid==null?total(s):s.paid),0),pays=sum(S.pay,x=>x.amt),rets=sum(S.rt,x=>x.qty*x.price),exp=sum(S.ex,x=>x.amt),buy=sum(S.pu,x=>x.qty*x.cost);
  const row=(l,v,c)=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e3e3e3${c?';font-weight:800;font-size:18px':''}"><span>${l}</span><span>${m(v)}</span></div>`;
- return `<h1>إغلاق الصندوق اليومي</h1><div class="card noprint"><div class="row"><label>التاريخ<input type="date" value="${cd}" onchange="cd=this.value;render()"></label><button class="btn" onclick="pdfShare('cls','إغلاق-'+cd)">إرسال PDF</button><button class="btn sec" onclick="pdfSave('cls','إغلاق-'+cd)">حفظ PDF</button></div><p style="color:var(--mute);margin:10px 0 0;font-size:13px">للطباعة: Export ← PDF من أعلى الصفحة.</p></div>
+ return `<h1>إغلاق الصندوق اليومي</h1><div class="card noprint"><div class="row"><label>التاريخ<input type="date" value="${cd}" onchange="cd=this.value;render()"></label><button class="btn" onclick="pdfShare('cls','إغلاق-'+cd)">إرسال PDF</button><button class="btn sec" onclick="pdfSave('cls','إغلاق-'+cd)">حفظ PDF</button><button class="btn sec" onclick="window.print()">طباعة</button></div><p style="color:var(--mute);margin:10px 0 0;font-size:13px">للطباعة اضغط زر «طباعة».</p></div>
  <div class="inv" id="cls" style="max-width:520px"><div class="head"><div class="brand">MBJ Lighting &amp; Technologies</div><div style="text-align:left"><b>إغلاق الصندوق</b><div>${cd}</div></div></div>${row('مبيعات اليوم ('+S1.length+' فاتورة)',sales)}${row('المقبوض من الفواتير',paidNow)}${row('دفعات ديون مقبوضة',pays)}${row('مرتجعات (خارجة)',rets)}${row('مصاريف (خارجة)',exp)}${row('مشتريات بضاعة (خارجة)',buy)}${row('الصافي بالصندوق',paidNow+pays-rets-exp-buy,1)}${row('ديون جديدة اليوم',sales-paidNow)}</div>`}
 function payFields(){return `<label>المبلغ<input id="da" type="number" min="0" step="any"></label><label>التاريخ<input id="dd" type="date" value="${ymd()}"></label><label>طريقة الدفع<select id="dm"><option>نقداً</option><option>تحويل</option><option>شيك</option></select></label><label style="flex:2">السبب / ملاحظة<input id="dn" placeholder="مثال: دفعة من حساب فاتورة الثريا"></label>`}
 function remOf(c){const r=bal()[c];return r?r.t-r.p:0}
@@ -438,7 +461,7 @@ function convQuo(id){const q=S.q.find(x=>x.id===id);cart=q.items.map(i=>{const o
 function delQuo(id){ask('q'+id,()=>{S.q=S.q.filter(x=>x.id!==id);save();render()})}
 function vQuos(){const t=ymd();return `<h1>عروض الأسعار</h1><div class="card">${S.q.length?`<div class="scroll"><table><tr><th>الرقم</th><th>التاريخ</th><th>الزبون</th><th>الإجمالي</th><th>صالح حتى</th><th>الحالة</th><th></th></tr>${S.q.slice().reverse().map(q=>{const e=addDays(q.d,q.v);return `<tr><td>${qNo(q)}</td><td>${q.d}</td><td>${esc(q.cust||'—')}</td><td>${m(total(q))}</td><td>${e}</td><td>${q.conv?'<span class="tag">حُوّل لفاتورة</span>':e<t?'<span class="tag r">منتهي</span>':'<span class="tag">ساري</span>'}</td><td><button class="btn sm sec" onclick="showQuo(${q.id})">عرض / PDF</button> <button class="btn sm sec" onclick="convQuo(${q.id})">تحويل لفاتورة</button> ${delBtn('q'+q.id,'delQuo',q.id)}</td></tr>`}).join('')}</table></div>`:'<div class="empty">لا توجد عروض. جهّز الأصناف في "فاتورة جديدة" ثم اضغط "حفظ كعرض سعر".</div>'}</div>`}
 function vQuo(){const q=S.q.find(x=>x.id===curQ);if(!q)return '<div class="empty">العرض غير موجود</div>';const sub=q.items.reduce((a,i)=>a+i.qty*i.price,0);
- return `<div class="noprint row" style="margin-bottom:12px"><button class="btn sec" onclick="go('quos')">رجوع</button><button class="btn" onclick="convQuo(${q.id})">تحويل لفاتورة</button><button class="btn sec" onclick="pdfShare('quo','${qNo(q)}')">إرسال PDF</button><button class="btn sec" onclick="pdfSave('quo','${qNo(q)}')">حفظ PDF</button></div>
+ return `<div class="noprint row" style="margin-bottom:12px"><button class="btn sec" onclick="go('quos')">رجوع</button><button class="btn" onclick="convQuo(${q.id})">تحويل لفاتورة</button><button class="btn sec" onclick="pdfShare('quo','${qNo(q)}')">إرسال PDF</button><button class="btn sec" onclick="pdfSave('quo','${qNo(q)}')">حفظ PDF</button><button class="btn sec" onclick="window.print()">طباعة</button></div>
  <div class="inv" id="quo"><div class="head"><div><div class="brand">MBJ Lighting &amp; Technologies</div><div style="color:#555;font-size:13px">${esc(S.set.addr)}${S.set.phone?' — '+esc(S.set.phone):''}</div></div><div style="text-align:left"><b style="font-size:18px">عرض سعر</b><div>${qNo(q)}</div><div style="color:#555;font-size:13px">${q.d}</div></div></div>
  <div style="margin-bottom:14px">السادة: <b>${esc(q.cust||'—')}</b> &nbsp;|&nbsp; العرض ساري حتى: <b>${addDays(q.d,q.v)}</b></div>
  <table><tr><th>#</th><th>المنتج</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr>${q.items.map((i,x)=>`<tr><td>${x+1}</td><td>${esc(i.name)}${wLine(i)}</td><td>${i.qty}</td><td>${m(i.price)}</td><td>${m(i.qty*i.price)}</td></tr>`).join('')}</table>
